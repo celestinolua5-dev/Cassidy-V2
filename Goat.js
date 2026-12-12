@@ -229,6 +229,10 @@ if (config.autoRestart) {
 	};
 	const E2EE_BIN = process.env.FBCHAT_E2EE_BIN || path.join(__dirname, "build", process.platform === "win32" ? "fbchat-bridge-e2ee.exe" : "fbchat-bridge-e2ee");
 
+	// Désactivé par défaut. Pour l'activer : définir E2EE_ENABLE=1 avant de lancer le bot.
+	if (process.env.E2EE_ENABLE !== "1")
+		return;
+
 	if (!fs.existsSync(E2EE_BIN)) {
 		log.warn("E2EE", `Pont introuvable (${E2EE_BIN}) : réponses PV chiffrés désactivées`);
 		return;
@@ -288,6 +292,8 @@ if (config.autoRestart) {
 
 		const reply = body => sendE2EE(chatJid, String(body), { id, senderJid });
 		const prefix = global.GoatBot.config.prefix;
+		// Groupe ou PV : champ du pont s'il existe, sinon JID de groupe en "@g.us"
+		const isGroup = typeof data.isGroup === "boolean" ? data.isGroup : String(chatJid).endsWith("@g.us");
 
 		if (text.startsWith(prefix)) {
 			const args = text.slice(prefix.length).trim().split(/\s+/);
@@ -298,7 +304,7 @@ if (config.autoRestart) {
 
 			const event = {
 				type: "message", body: text, threadID: chatJid, senderID: senderJid,
-				messageID: id, isGroup: false, attachments: [], mentions: {}
+				messageID: id, isGroup, attachments: [], mentions: {}
 			};
 			const message = { reply: async body => reply(typeof body === "object" ? body.body || "" : body) };
 			try {
@@ -310,7 +316,9 @@ if (config.autoRestart) {
 			return;
 		}
 
-		return reply("Salut ! Tape " + prefix + "help pour voir les commandes.");
+		// Message normal : réponse d'accueil en PV seulement (pas de spam dans les groupes)
+		if (!isGroup)
+			return reply("Salut ! Tape " + prefix + "help pour voir les commandes.");
 	}
 
 	function onLine(line) {
@@ -398,6 +406,5 @@ function compareVersion(version1, version2) {
 			return -1; // version1 < version2
 	}
 	return 0; // version1 = version2
-			}
-
-	
+							}
+		
